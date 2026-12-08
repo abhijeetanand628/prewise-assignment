@@ -2,38 +2,113 @@
 
 A full-stack request lifecycle management and approval workflow application built with **Next.js (App Router)**, **TypeScript (strict mode)**, **Zod**, and **Tailwind CSS**.
 
-The system enforces strict **role-based access control (RBAC)** and a **centralized state-machine workflow** on the backend so unauthorized actions and invalid status transitions are blocked regardless of client behavior.
+No database, Docker, or `.env` configuration is required—just install dependencies and run locally on any Windows, macOS, or Linux PC.
 
 ---
 
 ## Table of Contents
 
-- [Core Features](#core-features)
+- [Run Locally in 3 Steps (Any PC)](#run-locally-in-3-steps-any-pc)
+- [How to Use & Test in the Browser](#how-to-use--test-in-the-browser)
+- [Troubleshooting Local Setup](#troubleshooting-local-setup)
+- [Available Scripts](#available-scripts)
 - [Workflow & Role Permissions](#workflow--role-permissions)
 - [Architecture & Folder Structure](#architecture--folder-structure)
-- [Getting Started](#getting-started)
-- [Running Tests & Quality Checks](#running-tests--quality-checks)
 - [API Documentation](#api-documentation)
 - [Assumptions & Design Decisions](#assumptions--design-decisions)
 - [Deploying to Vercel](#deploying-to-vercel)
 
 ---
 
-## Core Features
+## Run Locally in 3 Steps (Any PC)
 
-- **Two Demo Roles with Instant Switching:**
-  - **Creator (`creator-1` / Alex Rivera):** Create draft requests, edit drafts before submission, submit drafts for review, and cancel unapproved requests (`Draft` or `Submitted`).
-  - **Reviewer (`reviewer-1` / Morgan Chen):** View submitted and finalized requests, and approve or reject `Submitted` requests with optional decision notes.
-- **Backend-Enforced Workflow Engine:** Centralized `validateStatusTransition` function validates both role authorization and valid state transitions on every API request.
-- **Zod Payload & Header Validation:** All incoming JSON bodies, route params, query strings, and actor headers are validated with Zod, returning structured field-level error payloads.
-- **Audit History Timeline:** Every request records chronological status transitions (`fromStatus → toStatus`), acting user ID, role, timestamp, and optional notes.
-- **Modern SaaS Dashboard UI:** Role-specific workspace banner, interactive KPI metric cards, status filters, search, master-detail view, loading skeletons, empty states, confirmation modals, and toast notifications.
+### 1. Check Prerequisites
+
+You only need **Node.js (v20 or newer)** and **npm** (included with Node.js).
+
+Verify in your terminal (PowerShell, Command Prompt, Terminal.app, or VS Code integrated terminal):
+
+```bash
+node -v
+npm -v
+```
+
+> **Don't have Node.js installed?** Download the **LTS** installer from [nodejs.org](https://nodejs.org/), install it with default options, and reopen your terminal.
+
+### 2. Open the Project Folder
+
+If you cloned from GitHub:
+
+```bash
+git clone <your-repo-url>
+cd prewise-request-management
+```
+
+Or if you downloaded a ZIP / already have the folder on your PC, open your terminal inside the project root (`prewise-request-management/`—the folder containing `package.json`).
+
+### 3. Install & Start
+
+```bash
+npm install
+npm run dev
+```
+
+Once the terminal prints `Ready in ...` on `http://localhost:3000`, open **[http://localhost:3000](http://localhost:3000)** in any browser.
+
+> **Production Mode (Optional):** To run the optimized production build locally instead of dev mode:
+> ```bash
+> npm run build
+> npm run start
+> ```
+
+---
+
+## How to Use & Test in the Browser
+
+The app comes pre-seeded with 5 realistic sample requests across every workflow state (`Draft`, `Submitted`, `Approved`, `Rejected`, `Cancelled`) and two demo accounts in the top navigation bar:
+
+1. **Creator Mode (`Alex Rivera` · `creator-1`)**
+   - Click **New Draft Request** to create a request (validates `title` ≥ 3 chars, `description` ≥ 10 chars, defaults to `Draft`).
+   - Select any `Draft` request to **Edit Draft**, **Submit for Review** (`Draft → Submitted`), or **Cancel Request** (`Draft → Cancelled`).
+   - You can also cancel a `Submitted` request before a Reviewer approves it (`Submitted → Cancelled`).
+   - Requests that are `Approved`, `Rejected`, or `Cancelled` are locked and cannot be cancelled.
+2. **Reviewer Mode (`Morgan Chen` · `reviewer-1`)**
+   - Click **Reviewer** in the top-right role switcher.
+   - Notice `Draft` requests are hidden by the backend—Reviewers only see `Submitted` and finalized requests.
+   - Select any `Submitted` request and click **Approve Request** or **Reject Request** (with an optional decision note).
+3. **Audit History**
+   - Click any request row to inspect its **Workflow Progress** stepper and chronological **Audit History** showing every transition, actor ID, role, timestamp, and note.
+
+---
+
+## Troubleshooting Local Setup
+
+| Issue | Fix |
+| --- | --- |
+| **`Port 3000 is already in use`** | Start on another port: `npx next dev -p 3001` and open `http://localhost:3001`. |
+| **Windows PowerShell error: `npm.ps1 cannot be loaded because running scripts is disabled`** | Run commands in **Command Prompt (`cmd`)**, or enable local scripts in PowerShell once with:<br>`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
+| **`node` is not recognized / version below v20** | Install Node.js v20+ LTS from [nodejs.org](https://nodejs.org/) and restart your terminal/editor. |
+| **Corrupted `node_modules` or build cache** | Delete `node_modules` and `.next`, then run `npm install` again:<br>- **macOS/Linux:** `rm -rf node_modules .next && npm install`<br>- **Windows PowerShell:** `Remove-Item -Recurse -Force node_modules,.next; npm install` |
+| **Resetting sample data** | Data is stored in memory; simply restart the dev server (`Ctrl + C`, then `npm run dev`) to reset back to the 5 initial seed requests. |
+
+---
+
+## Available Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Starts Next.js development server at `http://localhost:3000` |
+| `npm run build` | Builds the production Next.js bundle |
+| `npm run start` | Serves the production build locally |
+| `npm test` | Runs all unit & API integration tests via Vitest |
+| `npm run typecheck` | Runs strict TypeScript compiler checks (`tsc --noEmit`) |
+| `npm run lint` | Runs ESLint across the repository |
 
 ---
 
 ## Workflow & Role Permissions
 
-A request follows this exact state machine:
+Every state transition is enforced on the backend by a centralized validator (`backend/domain/workflow.ts`):
 
 ```text
 Draft ──(Creator: Submit)──▶ Submitted ──(Reviewer: Approve)──▶ Approved (terminal)
@@ -43,7 +118,7 @@ Draft ──(Creator: Submit)──▶ Submitted ──(Reviewer: Approve)──
   └──(Creator: Cancel)───────────┴──(Creator: Cancel)────▶ Cancelled (terminal)
 ```
 
-| Current Status | Target Status | Allowed Role | HTTP Outcome if Violated |
+| Current Status | Target Status | Allowed Role | Backend Error if Violated |
 | --- | --- | --- | --- |
 | `Draft` | `Submitted` | `Creator` | `403 Forbidden` (wrong role) / `409 Conflict` (wrong status) |
 | `Draft` | `Cancelled` | `Creator` | `403 Forbidden` (wrong role) |
@@ -57,10 +132,39 @@ Draft ──(Creator: Submit)──▶ Submitted ──(Reviewer: Approve)──
 
 ## Architecture & Folder Structure
 
-Frontend and backend modules are cleanly separated into dedicated top-level `frontend/` and `backend/` directories, while Next.js App Router (`app/`) provides thin page and API route entrypoints that delegate directly to them:
+Frontend and backend modules are cleanly separated into dedicated top-level `frontend/` and `backend/` folders, while Next.js App Router (`app/`) provides thin page and API route entrypoints:
 
 ```text
 prewise-request-management/
+├── frontend/                         # All UI components, client API, & presentation types
+│   ├── components/
+│   │   ├── ActionConfirmModal.tsx
+│   │   ├── RequestDashboard.tsx
+│   │   ├── RequestDetailPanel.tsx
+│   │   ├── RequestFormModal.tsx
+│   │   ├── RoleSwitcher.tsx
+│   │   ├── StatsCards.tsx
+│   │   ├── StatusBadge.tsx
+│   │   └── ToastContainer.tsx
+│   ├── lib/
+│   │   ├── apiClient.ts              # Typed fetch client sending role headers
+│   │   └── workflowDisplay.ts        # Status styling & date formatting helpers
+│   └── types/
+│       └── request.ts
+├── backend/                          # All backend logic, validation, & persistence
+│   ├── controllers/
+│   │   └── requestController.ts      # HTTP parsing, header extraction, error serialization
+│   ├── domain/
+│   │   ├── types.ts                  # Core entities (User, RequestItem, Role, RequestStatus)
+│   │   └── workflow.ts               # Centralized validateStatusTransition & state rules
+│   ├── errors/
+│   │   └── httpErrors.ts             # Structured AppError & HTTP status mapping
+│   ├── repositories/
+│   │   └── requestRepository.ts      # Seeded in-memory store (globalThis singleton)
+│   ├── services/
+│   │   └── requestService.ts         # Business logic & role-scoped queries
+│   └── validation/
+│       └── requestSchemas.ts         # Zod schemas for headers, queries, and payloads
 ├── app/                              # Next.js App Router entrypoints (thin wiring only)
 │   ├── api/
 │   │   ├── health/route.ts           # GET /api/health
@@ -77,35 +181,6 @@ prewise-request-management/
 │   ├── globals.css
 │   ├── layout.tsx
 │   └── page.tsx                      # Renders RequestDashboard from @/frontend
-├── backend/                          # All backend logic, validation, & persistence
-│   ├── controllers/
-│   │   └── requestController.ts      # HTTP parsing, header extraction, error serialization
-│   ├── domain/
-│   │   ├── types.ts                  # Core entities (User, RequestItem, Role, RequestStatus)
-│   │   └── workflow.ts               # Centralized validateStatusTransition & state rules
-│   ├── errors/
-│   │   └── httpErrors.ts             # Structured AppError & HTTP status mapping
-│   ├── repositories/
-│   │   └── requestRepository.ts      # Seeded in-memory store (globalThis singleton)
-│   ├── services/
-│   │   └── requestService.ts         # Business logic & role-scoped queries
-│   └── validation/
-│       └── requestSchemas.ts         # Zod schemas for headers, queries, and payloads
-├── frontend/                         # All UI components, client API, & presentation types
-│   ├── components/
-│   │   ├── ActionConfirmModal.tsx
-│   │   ├── RequestDashboard.tsx
-│   │   ├── RequestDetailPanel.tsx
-│   │   ├── RequestFormModal.tsx
-│   │   ├── RoleSwitcher.tsx
-│   │   ├── StatsCards.tsx
-│   │   ├── StatusBadge.tsx
-│   │   └── ToastContainer.tsx
-│   ├── lib/
-│   │   ├── apiClient.ts              # Typed fetch client sending role headers
-│   │   └── workflowDisplay.ts        # Status styling & date formatting helpers
-│   └── types/
-│       └── request.ts
 ├── tests/                            # Automated Vitest unit & API integration tests
 │   ├── workflow.test.ts
 │   └── api.test.ts
@@ -118,59 +193,11 @@ prewise-request-management/
 
 ---
 
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** `>= 20.x` (tested on Node 24)
-- **npm** `>= 10.x`
-
-No external database, Docker, or environment variables are required to run locally.
-
-### Installation & Local Run
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Start the development server
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Production Build & Start
-
-```bash
-npm run build
-npm run start
-```
-
----
-
-## Running Tests & Quality Checks
-
-```bash
-# TypeScript strict type-checking
-npm run typecheck
-
-# Unit & API integration tests (Vitest)
-npm test
-
-# ESLint checks
-npm run lint
-
-# Full Next.js production build
-npm run build
-```
-
----
-
 ## API Documentation
 
 ### Authentication / Role Headers
 
-State-changing endpoints require actor identification headers:
+All write/transition endpoints require actor identification headers:
 
 - `x-user-id`: Non-empty string (e.g., `creator-1`, `reviewer-1`)
 - `x-user-role`: `"Creator"` or `"Reviewer"`
@@ -179,48 +206,21 @@ State-changing endpoints require actor identification headers:
 
 ### Endpoints
 
-#### `GET /api/health`
-Returns service health status (`200 OK`).
-
-#### `GET /api/users`
-Returns the seeded demo users (`Creator` and `Reviewer`).
-
-#### `GET /api/requests`
-Lists requests ordered by `updatedAt` descending.
-- **Query Params (optional):**
-  - `status`: `Draft | Submitted | Approved | Rejected | Cancelled`
-  - `search`: Case-insensitive match on `id`, `title`, or `description`
-- **Response (`200 OK`):** `{ "requests": [...], "total": 5 }`
-
-#### `POST /api/requests`
-Creates a new request in `Draft` status. **Requires `Creator` role.**
-- **Body:**
-  ```json
-  {
-    "title": "Enable Edge Rate Limiting",
-    "description": "Configure edge WAF rate limiting at 200 req/min per IP."
-  }
-  ```
-- **Response (`201 Created`):** `{ "request": { ... } }`
-
-#### `GET /api/requests/:id`
-Fetches a single request by ID (`200 OK`, `404 Not Found`, or `403 Forbidden` if Reviewer requests a `Draft`).
-
-#### `PATCH /api/requests/:id`
-Edits `title` and/or `description` while the request is in `Draft` status. **Requires `Creator` role.**
-
-#### Action Endpoints
-All action endpoints accept an optional `{ "note": "..." }` JSON body and return `{ "request": { ... } }` (`200 OK`):
-
-- `POST /api/requests/:id/submit` — `Draft → Submitted` (`Creator` only)
-- `POST /api/requests/:id/approve` — `Submitted → Approved` (`Reviewer` only)
-- `POST /api/requests/:id/reject` — `Submitted → Rejected` (`Reviewer` only)
-- `POST /api/requests/:id/cancel` — `Draft | Submitted → Cancelled` (`Creator` only; blocked on `Approved`/`Rejected`/`Cancelled`)
-- `POST /api/requests/:id/transition` — Generic transition endpoint accepting `{ "targetStatus": "...", "note": "..." }`
+| Method | Endpoint | Role Required | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Returns service health check (`200 OK`) |
+| `GET` | `/api/users` | Public | Returns seeded demo users (`Creator` and `Reviewer`) |
+| `GET` | `/api/requests` | Optional | Lists requests; supports `?status=` and `?search=` |
+| `POST` | `/api/requests` | `Creator` | Creates a new request in `Draft` status (`201 Created`) |
+| `GET` | `/api/requests/:id` | Optional | Fetches a single request by ID (`403` if Reviewer queries a `Draft`) |
+| `PATCH` | `/api/requests/:id` | `Creator` | Edits `title` / `description` while status is `Draft` |
+| `POST` | `/api/requests/:id/submit` | `Creator` | Transitions `Draft → Submitted` |
+| `POST` | `/api/requests/:id/approve` | `Reviewer` | Transitions `Submitted → Approved` |
+| `POST` | `/api/requests/:id/reject` | `Reviewer` | Transitions `Submitted → Rejected` |
+| `POST` | `/api/requests/:id/cancel` | `Creator` | Transitions `Draft` or `Submitted → Cancelled` |
+| `POST` | `/api/requests/:id/transition` | Role-dependent | Generic transition endpoint (`{ "targetStatus": "...", "note": "..." }`) |
 
 ### Structured Error Format
-
-All errors return a consistent JSON structure:
 
 ```json
 {
@@ -244,7 +244,9 @@ All errors return a consistent JSON structure:
 | `404` | `NOT_FOUND` | Request ID does not exist |
 | `409` | `INVALID_TRANSITION` | Transition violates the workflow state machine |
 
-### Example `curl` Verification
+### Quick API Test Examples
+
+**macOS / Linux / Git Bash (`curl`):**
 
 ```bash
 # 1. Create a Draft as Creator
@@ -254,7 +256,7 @@ curl -X POST http://localhost:3000/api/requests \
   -H "x-user-role: Creator" \
   -d '{"title":"Deploy Payment Webhook v2","description":"Roll out signed webhook verification to production cluster."}'
 
-# 2. Submit the Draft as Creator
+# 2. Submit the Draft as Creator (replace REQ-1006 with returned ID if different)
 curl -X POST http://localhost:3000/api/requests/REQ-1006/submit \
   -H "x-user-id: creator-1" \
   -H "x-user-role: Creator"
@@ -272,25 +274,36 @@ curl -X POST http://localhost:3000/api/requests/REQ-1006/cancel \
   -H "x-user-role: Creator"
 ```
 
+**Windows PowerShell (`Invoke-RestMethod`):**
+
+```powershell
+# Create a Draft as Creator
+$res = Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/requests" `
+  -Headers @{ "x-user-id" = "creator-1"; "x-user-role" = "Creator"; "Content-Type" = "application/json" } `
+  -Body '{"title":"Deploy Payment Webhook v2","description":"Roll out signed webhook verification to production cluster."}'
+
+$res.request
+```
+
 ---
 
 ## Assumptions & Design Decisions
 
-1. **Simulated Demo Authentication via Headers:** Rather than adding full password/OAuth infrastructure (out of scope per PRD), the frontend passes `x-user-id` and `x-user-role` headers on every request, and the backend strictly validates and enforces those headers on every endpoint. Replacing header extraction with JWT/session verification in `requestController.ts` requires no changes to business logic.
-2. **Role-Based vs. User-ID Ownership:** Permissions are enforced at the **role** level (`Creator` vs `Reviewer`) matching the PRD's acceptance criteria, while `createdBy`, `reviewedBy`, and full `history` entries still track exact user IDs for auditability.
-3. **Terminal States:** `Approved`, `Rejected`, and `Cancelled` are terminal states. Cancelling is permitted from `Draft` and `Submitted` (before approval), and explicitly blocked once `Approved` or `Rejected`.
-4. **In-Memory Store with `globalThis` Singleton:** Requests are persisted in an in-memory store attached to `globalThis` so hot module reloading in development preserves state across requests, seeded with 5 representative requests across all 5 statuses.
-5. **Dual Organization (`frontend/` + `backend/` + `app/`):** All UI code lives under `frontend/` and all API/business logic lives under `backend/`, wired together via minimal Next.js App Router entrypoints under `app/` so the app runs as a single deployable full-stack Next.js service.
+1. **Simulated Demo Authentication via Headers:** Rather than adding full password/OAuth infrastructure (out of scope per PRD), the frontend sends `x-user-id` and `x-user-role` headers on every request, and the backend strictly validates and enforces those headers on every endpoint. Swapping header extraction for JWT/session verification in `backend/controllers/requestController.ts` requires no changes to business logic.
+2. **Role-Based Permissions:** Access control is enforced by **role** (`Creator` vs `Reviewer`) matching the PRD's acceptance criteria, while `createdBy`, `reviewedBy`, and `history` record exact user IDs for full auditability.
+3. **Terminal States:** `Approved`, `Rejected`, and `Cancelled` are terminal states. Cancellation is permitted from `Draft` and `Submitted` (before approval), and blocked once `Approved` or `Rejected`.
+4. **In-Memory Store (`globalThis` Singleton):** Requests live in an in-memory store attached to `globalThis` so Next.js hot module reloading preserves state during development, pre-seeded with 5 requests across all 5 statuses.
+5. **Clean `frontend/` + `backend/` Separation:** All UI code lives in `frontend/` and all API/workflow logic lives in `backend/`, connected by thin Next.js App Router entrypoints under `app/` so the entire full-stack app runs from a single command (`npm run dev`).
 
 ---
 
 ## Deploying to Vercel
 
-This project is pre-configured for zero-infrastructure deployment on **Vercel** (`vercel.json` included):
+This repository is pre-configured for zero-config deployment on **Vercel** (`vercel.json` included):
 
 1. Push the repository to a public GitHub repository.
 2. Go to [vercel.com/new](https://vercel.com/new) and import the repository.
-3. Keep the default **Next.js** framework preset (Build Command: `npm run build`, Install Command: `npm install`).
+3. Keep the default **Next.js** preset (`npm run build`, `npm install`).
 4. Click **Deploy**.
 
-> **Note on Serverless In-Memory Storage:** Because the PRD specifies in-memory storage without a database, Vercel serverless functions may reset memory on cold starts or scale across isolated instances. For multi-instance production persistence, swap `backend/repositories/requestRepository.ts` with a database adapter (e.g., PostgreSQL/Prisma or Vercel KV) without modifying `workflow.ts` or `requestService.ts`.
+> **Note on Serverless In-Memory Storage:** Because the assignment uses in-memory storage without an external database, serverless functions on Vercel may reset state across cold starts or separate instances. For multi-instance production persistence, swap `backend/repositories/requestRepository.ts` with a database adapter (e.g., PostgreSQL/Prisma or Vercel KV) without modifying `workflow.ts` or `requestService.ts`.
